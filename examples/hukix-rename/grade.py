@@ -130,12 +130,14 @@ def main():
         thread.start()
         try:
             env = {**os.environ, "CHATBOT_BASE_URL": f"http://127.0.0.1:{server.server_port}", "CHATBOT_API_KEY": token}
-            return subprocess.run(
-                ["npx", "--yes", f"@augmentworks/cli@{VERSION}", "test", "--local",
-                 "-c", str(HERE / "augmentworks.yaml"), "--packet", str(HERE / "packet.json"),
-                 "--output-dir", str(args.output_dir.resolve()), "--json"],
-                env=env,
-            ).returncode
+            # Avoid npm resolving to an unbuilt source checkout around this example.
+            with tempfile.TemporaryDirectory() as cli_cwd:
+                return subprocess.run(
+                    ["npx", "--yes", f"@augmentworks/cli@{VERSION}", "test", "--local",
+                     "-c", str(HERE / "augmentworks.yaml"), "--packet", str(HERE / "packet.json"),
+                     "--output-dir", str(args.output_dir.resolve()), "--json"],
+                    env=env, cwd=cli_cwd,
+                ).returncode
         finally:
             server.shutdown()
             thread.join()
