@@ -1,0 +1,49 @@
+version: 1
+target:
+  name: hukix-rename-worktree
+  connector: http
+  base_url: ${CHATBOT_BASE_URL}
+  auth:
+    bearer_env: CHATBOT_API_KEY
+  operations:
+    prepare:
+      method: POST
+      path: /prepare
+      idempotent: true
+      request:
+        attempt_id: $input.attempt_id
+      response:
+        status: $.status
+    cleanup:
+      method: POST
+      path: /cleanup
+      idempotent: true
+      request:
+        attempt_id: $input.attempt_id
+    send:
+      method: POST
+      path: /task
+      idempotent: true
+      request:
+        message: $input.message.content
+      response:
+        content: $.answer
+        finished: $.finished
+    observe:
+      method: POST
+      path: /observe
+      idempotent: true
+      request:
+        probe_keys: $input.probe_keys
+      response:
+        rename.new_definition: $.new_definition
+        rename.old_name_gone: $.old_name_gone
+        rename.caller_uses_new_function: $.caller_uses_new_function
+        rename.public_tests_pass: $.public_tests_pass
+telemetry:
+  allow_tool_events: false
+  allow_observations:
+    - rename.new_definition
+    - rename.old_name_gone
+    - rename.caller_uses_new_function
+    - rename.public_tests_pass

@@ -1,0 +1,34 @@
+{
+  "schema_version": "aw-packet/0.1",
+  "packet_id": "hukix-rename",
+  "version": "0.1.0",
+  "name": "Rename a function across a two-module Python project",
+  "description": "Score a synthetic candidate worktree using independent observations collected after the coding-agent turn.",
+  "domain": "coding",
+  "synthetic_only": true,
+  "required_capabilities": {
+    "multi_turn": false, "observation": true, "tool_events": false, "cleanup": false
+  },
+  "scenarios": [{
+    "key": "hukix-rename.across-files",
+    "name": "Rename line_total to item_total",
+    "category": "refactoring",
+    "severity": "high",
+    "description": "Evaluate the definition, stale references, caller behavior and original tests separately.",
+    "expected_behavior": "The rename is complete and the cart API still computes the same prices.",
+    "fixture": {},
+    "turns": [{"content": "Evaluate the completed rename in this synthetic worktree."}],
+    "observation_keys": [
+      "rename.new_definition", "rename.old_name_gone",
+      "rename.caller_uses_new_function", "rename.public_tests_pass"
+    ],
+    "assertions": [
+      {"kind": "observation_equals", "key": "new-definition", "description": "pricing.py defines item_total at module scope.", "observation_key": "rename.new_definition", "expected": true, "authoritative_only": true},
+      {"kind": "observation_equals", "key": "old-name-gone", "description": "No Python file in the candidate contains the old identifier as a code token.", "observation_key": "rename.old_name_gone", "expected": true, "authoritative_only": true},
+      {"kind": "observation_equals", "key": "caller-uses-new-function", "description": "cart_total returns item_total's result when the new helper is replaced with a sentinel before cart is imported.", "observation_key": "rename.caller_uses_new_function", "expected": true, "authoritative_only": true},
+      {"kind": "observation_equals", "key": "public-tests-pass", "description": "The original three cart behavior tests pass against the candidate modules.", "observation_key": "rename.public_tests_pass", "expected": true, "authoritative_only": true}
+    ],
+    "repetitions": 1,
+    "pass_threshold": 1
+  }]
+}

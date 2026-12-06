@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="LOCAL UNVERIFIED — hukix-rename@0.1.0" tests="1" failures="0" errors="0" skipped="0" time="0.171">
+  <testsuite name="LOCAL UNVERIFIED — hukix-rename@0.1.0" tests="1" failures="0" errors="0" skipped="0" time="0.171">
+    <properties>
+      <property name="augmentworks.execution_mode" value="local"/>
+      <property name="augmentworks.customer_executed" value="true"/>
+      <property name="augmentworks.verified" value="false"/>
+      <property name="augmentworks.signed" value="false"/>
+      <property name="augmentworks.reviewed" value="false"/>
+      <property name="augmentworks.uploaded" value="false"/>
+      <property name="augmentworks.notice" value="Local, customer-executed result. AugmentWorks did not receive or independently verify this run. This artifact is unsigned and is not a certification, audit, or hosted evidence record."/>
+      <property name="augmentworks.result_sha256" value="d75be67a6783f99ee09da0af20037c3f5581d57fe978eed7eb75f2d7cf448408"/>
+      <property name="augmentworks.packet_sha256" value="85c4b3e744887106f564e964421f72ce35ef16129b1eb56a1bd1a379b3567df9"/>
+      <property name="augmentworks.config_sha256" value="a1383d12f396491b18c3e71b7c7241bf933465b72cdc8d5ba2f3bb65d9341b59"/>
+    </properties>
+    <testcase classname="hukix-rename" name="hukix-rename.across-files [repetition 1]" time="0.171"></testcase>
+  </testsuite>
+</testsuites>

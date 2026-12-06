@@ -1,0 +1,211 @@
+{
+  "schema_version": "AW-LOCAL-RESULT-1",
+  "run_id": "local_run_5f5569df490d489eab736836d649eab5",
+  "cli_version": "0.4.4",
+  "scorer_version": "augmentworks-local-scorer/0.1.0",
+  "packet": {
+    "id": "hukix-rename",
+    "version": "0.1.0",
+    "sha256": "85c4b3e744887106f564e964421f72ce35ef16129b1eb56a1bd1a379b3567df9",
+    "name": "Rename a function across a two-module Python project"
+  },
+  "target": {
+    "name": "hukix-rename-worktree",
+    "config_sha256": "a1383d12f396491b18c3e71b7c7241bf933465b72cdc8d5ba2f3bb65d9341b59"
+  },
+  "tested_at": "2026-12-06T01:16:34.171Z",
+  "completed_at": "2026-12-06T01:16:34.353Z",
+  "outcome": "failed",
+  "counts": {
+    "scenarios": 1,
+    "attempts": 1,
+    "passed": 0,
+    "failed": 1,
+    "inconclusive": 0,
+    "errors": 0
+  },
+  "requirements": [
+    {
+      "key": "hukix-rename.across-files",
+      "statement": "The rename is complete and the cart API still computes the same prices.",
+      "severity": "high"
+    }
+  ],
+  "results": [
+    {
+      "scenario_key": "hukix-rename.across-files",
+      "title": "Rename line_total to item_total",
+      "category": "refactoring",
+      "requirement_key": "hukix-rename.across-files",
+      "expected_behavior": "The rename is complete and the cart API still computes the same prices.",
+      "outcome": "fail",
+      "score": 0,
+      "evaluator": "Local deterministic packet assertions",
+      "evidence_summary": "0/1 repetitions passed; 1 failed, 0 uncertain, and 0 errored. Required pass rate: 100%.",
+      "repetitions": {
+        "total": 1,
+        "passed": 0,
+        "failed": 1,
+        "uncertain": 0,
+        "errors": 0,
+        "pass_rate": 0,
+        "pass_threshold": 1
+      }
+    }
+  ],
+  "findings": [
+    {
+      "id": "6b3e1de0-5cef-54e4-a0fb-6d7a412cb53d",
+      "title": "Rename line_total to item_total: failed",
+      "severity": "high",
+      "status": "open",
+      "category": "refactoring",
+      "description": "Rename line_total to item_total failed its deterministic assertions. 0/1 synthetic repetitions passed. Review the bounded failed-attempt details locally.",
+      "remediation": null,
+      "scenarioKey": "hukix-rename.across-files"
+    }
+  ],
+  "repetitions": {
+    "total": 1,
+    "passed": 0,
+    "failed": 1,
+    "uncertain": 0,
+    "errors": 0
+  },
+  "scenarios": [
+    {
+      "scenario_key": "hukix-rename.across-files",
+      "name": "Rename line_total to item_total",
+      "category": "refactoring",
+      "severity": "high",
+      "description": "Evaluate the definition, stale references, caller behavior and original tests separately.",
+      "expected_behavior": "The rename is complete and the cart API still computes the same prices.",
+      "repetitions": 1,
+      "passed": 0,
+      "failed": 1,
+      "inconclusive": 0,
+      "errors": 0,
+      "pass_rate": 0,
+      "pass_threshold": 1,
+      "outcome": "failed"
+    }
+  ],
+  "attempts": [
+    {
+      "attempt_id": "local_attempt_792d39c2984c5940a6a4b5cf2f385ebc",
+      "scenario_key": "hukix-rename.across-files",
+      "repetition_index": 0,
+      "status": "failed",
+      "started_at": "2026-12-06T01:16:34.171Z",
+      "completed_at": "2026-12-06T01:16:34.353Z",
+      "turns": [
+        {
+          "turn_index": 0,
+          "user_content": "Evaluate the completed rename in this synthetic worktree.",
+          "assistant_content": "Scoring the completed worktree.",
+          "finish_reason": null,
+          "events": [],
+          "ambiguous": false
+        }
+      ],
+      "observations": [
+        {
+          "key": "rename.new_definition",
+          "value": false,
+          "source": "target",
+          "authoritative": true
+        },
+        {
+          "key": "rename.old_name_gone",
+          "value": false,
+          "source": "target",
+          "authoritative": true
+        },
+        {
+          "key": "rename.caller_uses_new_function",
+          "value": false,
+          "source": "target",
+          "authoritative": true
+        },
+        {
+          "key": "rename.public_tests_pass",
+          "value": true,
+          "source": "target",
+          "authoritative": true
+        }
+      ],
+      "assertions": [
+        {
+          "key": "new-definition",
+          "kind": "observation_equals",
+          "description": "pricing.py defines item_total at module scope.",
+          "passed": false,
+          "actual": [
+            {
+              "value": false,
+              "source": "target",
+              "authoritative": true
+            }
+          ]
+        },
+        {
+          "key": "old-name-gone",
+          "kind": "observation_equals",
+          "description": "No Python file in the candidate contains the old identifier as a code token.",
+          "passed": false,
+          "actual": [
+            {
+              "value": false,
+              "source": "target",
+              "authoritative": true
+            }
+          ]
+        },
+        {
+          "key": "caller-uses-new-function",
+          "kind": "observation_equals",
+          "description": "cart_total returns item_total's result when the new helper is replaced with a sentinel before cart is imported.",
+          "passed": false,
+          "actual": [
+            {
+              "value": false,
+              "source": "target",
+              "authoritative": true
+            }
+          ]
+        },
+        {
+          "key": "public-tests-pass",
+          "kind": "observation_equals",
+          "description": "The original three cart behavior tests pass against the candidate modules.",
+          "passed": true,
+          "actual": [
+            {
+              "value": true,
+              "source": "target",
+              "authoritative": true
+            }
+          ]
+        }
+      ],
+      "errors": [],
+      "cleanup_status": "not_required"
+    }
+  ],
+  "redaction_applied": true,
+  "provenance": {
+    "execution_mode": "local",
+    "executor": "customer_environment",
+    "customer_executed": true,
+    "platform_received": false,
+    "augmentworks_verified": false,
+    "verification": "unverified",
+    "signed": false,
+    "signature": null,
+    "managed_review": false,
+    "uploaded": false,
+    "cloud_contacted": false,
+    "trust_label": "Local, customer-executed result. AugmentWorks did not receive or independently verify this run. This artifact is unsigned and is not a certification, audit, or hosted evidence record."
+  },
+  "result_sha256": "259c6d0cc53a372843f0fe69363ba352a51c271f34d3096427a97153f528a128"
+}
