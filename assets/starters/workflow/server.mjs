@@ -206,6 +206,7 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(Number(baseUrl.port || 8000), baseUrl.hostname, () => {
+  if (baseUrl.port === "0") baseUrl.port = String(server.address().port);
   console.log(`Refund-agent mock listening on ${baseUrl.origin}`);
 });
 

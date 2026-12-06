@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { createServer as createNetServer } from "node:net";
+import { createInterface } from "node:readline";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
@@ -23,56 +23,28 @@ async function temporaryDirectory(): Promise<string> {
   return directory;
 }
 
-async function freeLoopbackPort(): Promise<number> {
-  return await new Promise((fulfill, reject) => {
-    const server = createNetServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      if (address === null || typeof address === "string") {
-        server.close();
-        reject(new Error("could not bind a loopback port"));
-        return;
-      }
-      const port = address.port;
-      server.close((error) => {
-        if (error !== undefined) reject(error);
-        else fulfill(port);
-      });
-    });
-  });
-}
-
-async function waitForHealth(origin: string, child: ReturnType<typeof spawn>): Promise<void> {
-  const deadline = Date.now() + 10_000;
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) {
-      throw new Error(`fixture server exited ${String(child.exitCode)}`);
-    }
-    try {
-      const response = await fetch(`${origin}/health`, { signal: AbortSignal.timeout(400) });
-      if (response.ok) return;
-    } catch {
-      await new Promise((resolveWait) => setTimeout(resolveWait, 40));
-    }
-    await new Promise((resolveWait) => setTimeout(resolveWait, 40));
-  }
-  throw new Error("fixture server did not become healthy");
-}
-
-function startFixture(script: string, origin: string, token: string, cwd: string): ReturnType<typeof spawn> {
+async function startFixture(script: string, token: string, cwd: string): Promise<string> {
   const child = spawn(process.execPath, [script], {
     cwd,
     env: {
       ...process.env,
-      CHATBOT_BASE_URL: origin,
+      CHATBOT_BASE_URL: "http://127.0.0.1:0",
       CHATBOT_API_KEY: token
     },
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true
   });
   children.push(child);
-  return child;
+  const lines = createInterface({ input: child.stdout, signal: AbortSignal.timeout(10_000) });
+  try {
+    for await (const line of lines) {
+      const origin = / listening on (http:\/\/127\.0\.0\.1:[1-9]\d*)$/.exec(line)?.[1];
+      if (origin !== undefined) return origin;
+    }
+  } finally {
+    lines.close();
+  }
+  throw new Error(`Fixture did not announce a listening port: ${script} (exit ${String(child.exitCode)})`);
 }
 
 function childHasExited(child: ReturnType<typeof spawn>): boolean {
@@ -156,10 +128,8 @@ describe("packaged own-target starters", () => {
   it("probes the packaged response-only server and validates the five-question suite", async () => {
     const directory = await temporaryDirectory();
     await runInit({ cwd: directory, starter: "response-quality" });
-    const origin = `http://127.0.0.1:${String(await freeLoopbackPort())}`;
     const token = "own-target-chat-key";
-    const child = startFixture(resolve(directory, "server.mjs"), origin, token, directory);
-    await waitForHealth(origin, child);
+    const origin = await startFixture(resolve(directory, "server.mjs"), token, directory);
     const preview = await runPreviewMapping({
       cwd: directory,
       config: "augmentworks.yaml",
@@ -173,7 +143,7 @@ describe("packaged own-target starters", () => {
       yes: true,
       processEnv: { CHATBOT_BASE_URL: origin, CHATBOT_API_KEY: token }
     });
-    expect(report.ok).toBe(true);
+    expect(report.ok, JSON.stringify(report.diagnostics)).toBe(true);
     expect(report.pattern).toBe("response-only");
     const suite = await loadCustomerSuiteFile(resolve(directory, "own-chatbot.suite.yaml"), directory);
     const suitePreview = previewCustomerSuite(suite);
@@ -193,7 +163,7 @@ describe("packaged own-target starters", () => {
       yes: true,
       processEnv: { CHATBOT_BASE_URL: origin, CHATBOT_API_KEY: token }
     });
-    expect(session.report.ok).toBe(true);
+    expect(session.report.ok, JSON.stringify(session.report.diagnostics)).toBe(true);
     expect(session.report.preflight.call_count).toBe(2);
     expect(session.report.conversation_strategy).toBe("explicit_session_v1");
   });
@@ -202,16 +172,14 @@ describe("packaged own-target starters", () => {
     const directory = await temporaryDirectory();
     await runInit({ cwd: directory, starter: "stateful" });
     expect(directory).toBeTruthy();
-    const origin = `http://127.0.0.1:${String(await freeLoopbackPort())}`;
     const token = "own-target-workflow-key";
-    const child = startFixture(resolve(directory, "server.mjs"), origin, token, directory);
-    await waitForHealth(origin, child);
+    const origin = await startFixture(resolve(directory, "server.mjs"), token, directory);
     const { report } = await runProbeCommand({
       cwd: directory,
       yes: true,
       processEnv: { CHATBOT_BASE_URL: origin, CHATBOT_API_KEY: token }
     });
-    expect(report.ok).toBe(true);
+    expect(report.ok, JSON.stringify(report.diagnostics)).toBe(true);
     expect(report.pattern).toBe("stateful");
     expect(report.calls.map((call) => call.phase)).toEqual(["prepare", "send", "observe", "cleanup"]);
     expect(report.calls.every((call) => call.ok)).toBe(true);
