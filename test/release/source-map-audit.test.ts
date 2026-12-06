@@ -16,14 +16,24 @@ describe("source-map-js release audit", () => {
     };
     const root = lock.packages[""];
     const postcss = lock.packages["node_modules/postcss"];
-    const sourceMap = lock.packages["node_modules/source-map-js"];
+    const dependencyPath = "node_modules/source-map-js";
+    const postcssSourceMap = lock.packages[`node_modules/postcss/${dependencyPath}`] ?? lock.packages[dependencyPath];
+    const sourceMaps = Object.entries(lock.packages).filter(([path]) =>
+      path === dependencyPath || path.endsWith(`/${dependencyPath}`),
+    );
 
     expect(root?.dependencies?.["source-map-js"]).toBeUndefined();
-    expect(root?.devDependencies && "source-map-js" in (root.devDependencies ?? {})).toBe(false);
-    // postcss 8.5.29+ declares ^1.2.2; either range resolves to the audited 1.2.2 below.
-    expect(["^1.2.1", "^1.2.2"]).toContain(postcss?.dependencies?.["source-map-js"]);
-    expect(sourceMap?.version).toBe("1.2.2");
-    expect(sourceMap?.dev).toBe(true);
-    expect(sourceMap?.version && sourceMap.version >= "1.2.2").toBe(true);
+    expect(root?.devDependencies?.["source-map-js"]).toBeUndefined();
+    expect(postcss?.dev).toBe(true);
+    expect(postcss?.dependencies?.["source-map-js"]).toMatch(/^\^\d+\.\d+\.\d+$/);
+    expect(postcssSourceMap).toBeDefined();
+
+    for (const [path, entry] of sourceMaps) {
+      const version = entry.version ?? "";
+      expect(entry.dev, path).toBe(true);
+      expect(version, path).toMatch(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/);
+      // The advisory's first patched release is 1.2.2. Compare stable versions numerically.
+      expect(version.localeCompare("1.2.2", "en", { numeric: true }), path).toBeGreaterThanOrEqual(0);
+    }
   });
 });
