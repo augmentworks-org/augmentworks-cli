@@ -19,7 +19,7 @@ import {
   writeLocalArtifacts
 } from "../../src/local/artifacts.js";
 import { sha256Json } from "../../src/local/canonical.js";
-import { escapeHtml, LOCAL_TRUST_NOTICE } from "../../src/local/report-html.js";
+import { escapeHtml, LOCAL_TRUST_NOTICE, renderLocalReportHtml } from "../../src/local/report-html.js";
 import { escapeXml } from "../../src/local/report-junit.js";
 import type { LocalJson, LocalRunResult } from "../../src/local/types.js";
 
@@ -34,6 +34,45 @@ afterEach(async () => {
 });
 
 describe("local report artifacts", () => {
+  it("follows the system by default, offers offline overrides and always prints light", () => {
+    const html = renderLocalReportHtml(localResult(), "checksum");
+    expect(html).toContain('role="radiogroup" aria-label="Report appearance"');
+    expect(html).toContain('name="appearance" value="system" checked');
+    expect(html).toContain("color-scheme: light dark");
+    for (const mode of ["light", "dark"]) {
+      expect(html).toContain(`name="appearance" value="${mode}" id="report-${mode}"`);
+      expect(html).toContain(`:root:has(#report-${mode}:checked) { color-scheme: ${mode};`);
+    }
+    expect(html).toMatch(/@media print\s*\{\s*:root\s*\{\s*color-scheme: light;/u);
+    expect(html).not.toMatch(/<(?:script|form|link)\b|\sonchange=/iu);
+  });
+
+  it.each(["light", "dark"])("keeps local report text legible in %s mode", (mode) => {
+    const html = renderLocalReportHtml(localResult(), "checksum");
+    const palette = new Map<string, number>();
+    for (const match of html.matchAll(/--([a-z-]+): light-dark\(#(\w{6}), #(\w{6})\)/gu)) {
+      const hex = match[mode === "light" ? 2 : 3]!;
+      const linear = (start: number) => {
+        const channel = parseInt(hex.slice(start, start + 2), 16) / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      };
+      palette.set(match[1]!, 0.2126 * linear(0) + 0.7152 * linear(2) + 0.0722 * linear(4));
+    }
+    function check(ink: string, background: string) {
+      const a = palette.get(ink)!;
+      const b = palette.get(background)!;
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      expect(ratio, `${ink} on ${background}`).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const background of ["canvas", "surface"]) {
+      check("ink", background);
+      check("secondary", background);
+      check("focus", background);
+    }
+    check("ink", "quiet");
+    for (const status of ["pass", "fail", "warning"]) check(status, status + "-fill");
+  });
+
   it("preflights a fresh exact leaf without creating it", async () => {
     const root = await temporaryRoot();
     const output = join(root, "new-parent", "local-run-1");

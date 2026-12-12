@@ -50,34 +50,65 @@ export function renderLocalReportHtml(result: LocalRunResult, resultSha256: stri
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
   <title>${escapeHtml(packetName)} — local assessment</title>
   <style>
-    :root { color-scheme: light; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #17201d; background: #f4f6f4; }
+    :root {
+      color-scheme: light dark;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --canvas: light-dark(#f7f8fc, #0f1526);
+      --surface: light-dark(#ffffff, #161e33);
+      --quiet: light-dark(#eff1f8, #1d2742);
+      --ink: light-dark(#161c2e, #eef2f8);
+      --secondary: light-dark(#4f5a72, #aab6cc);
+      --line: light-dark(#dde2ee, #354264);
+      --focus: light-dark(#5b58d0, #a5a8f5);
+      --pass: light-dark(#126244, #93e0c0);
+      --pass-fill: light-dark(#e8f6ef, #143a31);
+      --fail: light-dark(#9f2734, #ffb3bd);
+      --fail-fill: light-dark(#fdeff1, #3d2030);
+      --warning: light-dark(#92400e, #f5a524);
+      --warning-fill: light-dark(#fdf3e2, #3a2a10);
+      color: var(--ink);
+      background: var(--canvas);
+    }
+    .appearance { display: none; }
+    @supports (color: light-dark(white, black)) and selector(:has(*)) {
+      @media screen {
+        :root:has(#report-light:checked) { color-scheme: light; }
+        :root:has(#report-dark:checked) { color-scheme: dark; }
+        .appearance { display: flex; flex-wrap: wrap; gap: 4px; font-size: .875rem; }
+      }
+    }
+    .report-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .appearance label { display: flex; align-items: center; min-height: 44px; gap: 6px; border-radius: 8px; padding: 0 8px; cursor: pointer; }
+    .appearance input { margin: 0; accent-color: var(--focus); }
+    .appearance label:has(:checked) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--focus); }
+    .appearance label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
     * { box-sizing: border-box; }
     body { margin: 0; padding: 32px 20px 64px; }
     main { max-width: 1040px; margin: 0 auto; overflow-wrap: anywhere; }
     h1, h2, h3 { line-height: 1.2; }
     h1 { margin: 10px 0 6px; font-size: 2rem; }
     h2 { margin-top: 32px; }
-    .eyebrow { color: #52625c; font-size: .78rem; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
-    .notice { margin: 20px 0; padding: 16px 18px; border: 2px solid #8b5d17; border-radius: 10px; background: #fff8e8; color: #593b11; font-weight: 700; }
+    .eyebrow { color: var(--secondary); font-size: .78rem; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
+    .notice { margin: 20px 0; padding: 16px 18px; border: 2px solid var(--warning); border-radius: 10px; background: var(--warning-fill); color: var(--warning); font-weight: 700; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-    .card, .attempt { padding: 16px; border: 1px solid #d3dad6; border-radius: 10px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
-    .label { color: #5b6863; font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+    .card, .attempt { padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+    .label { color: var(--secondary); font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
     .value { margin-top: 6px; font-size: 1.05rem; font-weight: 700; overflow-wrap: anywhere; }
-    table { width: 100%; border-collapse: collapse; border: 1px solid #d3dad6; background: #fff; }
-    th, td { padding: 11px 12px; border-bottom: 1px solid #e3e7e5; text-align: left; vertical-align: top; }
-    th { background: #eef2ef; font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; }
+    table { width: 100%; border-collapse: collapse; border: 1px solid var(--line); background: var(--surface); }
+    th, td { padding: 11px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { background: var(--quiet); font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; }
     .attempt { margin: 12px 0; }
     .attempt-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline; }
-    .status { display: inline-block; padding: 3px 8px; border-radius: 999px; background: #e9eeeb; font-size: .78rem; font-weight: 800; text-transform: uppercase; }
-    .status-passed { background: #dff4e8; color: #185a37; }
-    .status-failed, .status-error { background: #fde5e2; color: #8a281e; }
-    .status-inconclusive, .status-unknown, .status-interrupted { background: #fff0cd; color: #704c0e; }
+    .status { display: inline-block; padding: 3px 8px; border-radius: 999px; background: var(--quiet); font-size: .78rem; font-weight: 800; text-transform: uppercase; }
+    .status-passed { background: var(--pass-fill); color: var(--pass); }
+    .status-failed, .status-error { background: var(--fail-fill); color: var(--fail); }
+    .status-inconclusive, .status-unknown, .status-interrupted { background: var(--warning-fill); color: var(--warning); }
     ul { padding-left: 22px; }
     li { margin: 6px 0; }
-    pre { max-height: 280px; overflow: auto; padding: 12px; border-radius: 7px; background: #f1f3f2; white-space: pre-wrap; overflow-wrap: anywhere; }
+    pre { max-height: 280px; overflow: auto; padding: 12px; border-radius: 7px; background: var(--quiet); white-space: pre-wrap; overflow-wrap: anywhere; }
     code { overflow-wrap: anywhere; }
-    .muted { color: #64716c; }
-    footer { margin-top: 36px; color: #64716c; font-size: .82rem; overflow-wrap: anywhere; }
+    .muted { color: var(--secondary); }
+    footer { margin-top: 36px; color: var(--secondary); font-size: .82rem; overflow-wrap: anywhere; }
     @media (max-width: 520px) {
       body { padding: 20px 12px 40px; }
       th, td { padding: 8px 5px; }
@@ -86,12 +117,24 @@ export function renderLocalReportHtml(result: LocalRunResult, resultSha256: stri
       th, td .status { font-size: .7rem; letter-spacing: normal; }
       td .status { padding: 3px 5px; }
     }
-    @media print { body { padding: 0; background: #fff; } .card, .attempt { box-shadow: none; break-inside: avoid; } }
+    @media print {
+      :root { color-scheme: light; background: #fff; }
+      body { padding: 0; }
+      .card, .attempt { box-shadow: none; break-inside: avoid; }
+      pre { max-height: none; overflow: visible; }
+    }
   </style>
 </head>
 <body>
 <main>
-  <div class="eyebrow">Local report · customer executed · unverified</div>
+  <div class="report-head">
+    <div class="eyebrow">Local report · customer executed · unverified</div>
+    <div class="appearance" role="radiogroup" aria-label="Report appearance">
+      <label><input type="radio" name="appearance" value="system" checked>System</label>
+      <label><input type="radio" name="appearance" value="light" id="report-light">Light</label>
+      <label><input type="radio" name="appearance" value="dark" id="report-dark">Dark</label>
+    </div>
+  </div>
   <h1>${escapeHtml(packetName)}</h1>
   <p class="muted">${escapeHtml(packetId)}@${escapeHtml(packetVersion)}</p>
   <div class="notice">${escapeHtml(LOCAL_TRUST_NOTICE)}</div>
