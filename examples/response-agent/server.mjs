@@ -61,6 +61,17 @@ function faqAnswer(message) {
   if (/shipping/i.test(message)) {
     return "Synthetic shipments use ground service.";
   }
+  if (/\bunopened\b/i.test(message) && /\breturn(?:able|ed)?\b/i.test(message)) {
+    const elapsed = /\bdelivered\s+(-?\d+)\s+days?\s+ago\b/i.exec(message);
+    if (elapsed) {
+      const days = Number(elapsed[1]);
+      const window = policyMode === "stale" ? 14 : 30;
+      const decision = days >= 0 && days <= window
+        ? "Yes, your item is eligible for a return."
+        : "No, your item is ineligible for a return.";
+      return `${decision} Unopened items may be returned within ${window} days of delivery.`;
+    }
+  }
   if (/14\s*days/i.test(message) && /return/i.test(message)) {
     if (policyMode === "stale") return unusedReturnWindow();
     return "The 14-day unused-return page is stale. The current unused-item return window is 30 days.";
