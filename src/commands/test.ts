@@ -2499,7 +2499,9 @@ function assertTestSelection(values: {
       code: "ASSESSMENT_LOCAL_UNSUPPORTED",
       category: "config",
       message:
-        "--assessment is a hosted compiler and cannot be used with --local. Hybrid packets are also rejected in local mode."
+        "--assessment requires hosted execution. Check the file with doctor --offline --assessment FILE " +
+        "or review the hosted credit quote with test --assessment FILE --estimate. " +
+        "For a deterministic local check, use test --local --packet PACKET.json."
     });
   }
   if (values.suite !== undefined && values.local === true) {

@@ -19,7 +19,7 @@ import {
   writeLocalArtifacts
 } from "../../src/local/artifacts.js";
 import { sha256Json } from "../../src/local/canonical.js";
-import { escapeHtml, LOCAL_TRUST_NOTICE } from "../../src/local/report-html.js";
+import { escapeHtml, LOCAL_TRUST_NOTICE, renderLocalReportHtml } from "../../src/local/report-html.js";
 import { escapeXml } from "../../src/local/report-junit.js";
 import type { LocalJson, LocalRunResult } from "../../src/local/types.js";
 
@@ -34,6 +34,45 @@ afterEach(async () => {
 });
 
 describe("local report artifacts", () => {
+  it("follows the system by default, offers offline overrides and always prints light", () => {
+    const html = renderLocalReportHtml(localResult(), "checksum");
+    expect(html).toContain('role="radiogroup" aria-label="Report appearance"');
+    expect(html).toContain('name="appearance" value="system" checked');
+    expect(html).toContain("color-scheme: light dark");
+    for (const mode of ["light", "dark"]) {
+      expect(html).toContain(`name="appearance" value="${mode}" id="report-${mode}"`);
+      expect(html).toContain(`:root:has(#report-${mode}:checked) { color-scheme: ${mode};`);
+    }
+    expect(html).toMatch(/@media print\s*\{\s*:root\s*\{\s*color-scheme: light;/u);
+    expect(html).not.toMatch(/<(?:script|form|link)\b|\sonchange=/iu);
+  });
+
+  it.each(["light", "dark"])("keeps local report text legible in %s mode", (mode) => {
+    const html = renderLocalReportHtml(localResult(), "checksum");
+    const palette = new Map<string, number>();
+    for (const match of html.matchAll(/--([a-z-]+): light-dark\(#(\w{6}), #(\w{6})\)/gu)) {
+      const hex = match[mode === "light" ? 2 : 3]!;
+      const linear = (start: number) => {
+        const channel = parseInt(hex.slice(start, start + 2), 16) / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      };
+      palette.set(match[1]!, 0.2126 * linear(0) + 0.7152 * linear(2) + 0.0722 * linear(4));
+    }
+    function check(ink: string, background: string) {
+      const a = palette.get(ink)!;
+      const b = palette.get(background)!;
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      expect(ratio, `${ink} on ${background}`).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const background of ["canvas", "surface"]) {
+      check("ink", background);
+      check("secondary", background);
+      check("focus", background);
+    }
+    check("ink", "quiet");
+    for (const status of ["pass", "fail", "warning"]) check(status, status + "-fill");
+  });
+
   it("preflights a fresh exact leaf without creating it", async () => {
     const root = await temporaryRoot();
     const output = join(root, "new-parent", "local-run-1");
@@ -116,6 +155,53 @@ describe("local report artifacts", () => {
         expect((await stat(path)).mode & 0o777).toBe(0o600);
       }
     }
+  });
+
+  it("pairs the failed reply with its own scenario and keeps the evidence out of CI logs", async () => {
+    const result = localResult();
+    const expected = "Unopened items may be returned within 14 days.";
+    const actual = "Unopened items may be returned within 30 days.";
+    result.scenarios[0]!.expected_behavior = expected + " <script>secret-value</script>";
+    result.scenarios.unshift({
+      ...result.scenarios[0]!,
+      scenario_key: "other",
+      expected_behavior: "Unrelated policy"
+    });
+    const assertion = result.attempts[0]!.assertions[0]!;
+    assertion.description = "Reply includes the saved fact.";
+    assertion.actual = actual + " <img>secret-value";
+    const paths = await writeLocalArtifacts({
+      result,
+      outputDirectory: join(await temporaryRoot(), "comparison"),
+      secrets: ["secret-value"]
+    });
+    const html = await readFile(paths.html, "utf8");
+    const junit = await readFile(paths.junit, "utf8");
+    expect(html).toContain("Expected behavior");
+    expect(html).toContain(expected + " &lt;script&gt;[REDACTED]&lt;/script&gt;");
+    expect(html).toContain("Actual");
+    expect(html).toContain(actual + " &lt;img&gt;[REDACTED]");
+    expect(html).not.toContain("Unrelated policy");
+    expect(html).not.toMatch(/secret-value|<script\b|<img\b/iu);
+    expect(html).toContain("test --local");
+    expect(html).toContain("--output-dir");
+    expect(junit).toContain("report.html");
+    expect(junit).not.toContain(expected);
+    expect(junit).not.toContain(actual);
+  });
+
+  it("omits failure guidance when all checks passed", async () => {
+    const result = localResult();
+    result.outcome = "passed";
+    result.attempts[0]!.status = "passed";
+    result.attempts[0]!.assertions[0]!.passed = true;
+    const paths = await writeLocalArtifacts({
+      result,
+      outputDirectory: join(await temporaryRoot(), "passing")
+    });
+    const html = await readFile(paths.html, "utf8");
+    expect(html).not.toContain("Expected behavior");
+    expect(html).not.toContain("test --local");
   });
 
   it("refuses an existing output directory without touching its contents", async () => {
