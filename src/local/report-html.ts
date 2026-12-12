@@ -21,20 +21,24 @@ export function renderLocalReportHtml(result: LocalRunResult, resultSha256: stri
   const runId = displayString(root["run_id"] ?? asRecord(root["run"])["id"], "local run");
   const outcome = displayString(root["outcome"] ?? root["status"], "unknown");
 
+  const expectedByScenario = new Map<string, string>();
   const scenarioRows = scenarios
     .map((value) => {
       const scenario = asRecord(value);
       const key = displayString(scenario["scenario_key"] ?? scenario["key"], "scenario");
+      const expected = displayString(scenario["expected_behavior"], "");
+      if (expected) expectedByScenario.set(key, expected);
       const name = displayString(scenario["name"] ?? scenario["title"], key);
       const status = displayString(scenario["outcome"] ?? scenario["status"], "unknown");
       const passed = numberString(scenario["passed"]);
       const total = numberString(scenario["repetitions"] ?? scenario["total"]);
-      return `<tr><td><code>${escapeHtml(key)}</code></td><td>${escapeHtml(name)}</td><td><span class="status status-${statusClass(status)}">${escapeHtml(status)}</span></td><td>${escapeHtml(passed)}${total === "—" ? "" : ` / ${escapeHtml(total)}`}</td></tr>`;
+      const title = name === key ? "" : `<strong>${escapeHtml(name)}</strong><br>`;
+      return `<tr><td>${title}<code>${escapeHtml(key)}</code></td><td><span class="status status-${statusClass(status)}">${escapeHtml(status)}</span></td><td>${escapeHtml(passed)}${total === "—" ? "" : ` / ${escapeHtml(total)}`}</td></tr>`;
     })
     .join("");
 
   const attemptSections = attempts
-    .map((value, index) => renderAttempt(asRecord(value), index))
+    .map((value, index) => renderAttempt(asRecord(value), index, expectedByScenario))
     .join("");
 
   return `<!doctype html>
@@ -49,7 +53,7 @@ export function renderLocalReportHtml(result: LocalRunResult, resultSha256: stri
     :root { color-scheme: light; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #17201d; background: #f4f6f4; }
     * { box-sizing: border-box; }
     body { margin: 0; padding: 32px 20px 64px; }
-    main { max-width: 1040px; margin: 0 auto; }
+    main { max-width: 1040px; margin: 0 auto; overflow-wrap: anywhere; }
     h1, h2, h3 { line-height: 1.2; }
     h1 { margin: 10px 0 6px; font-size: 2rem; }
     h2 { margin-top: 32px; }
@@ -74,6 +78,14 @@ export function renderLocalReportHtml(result: LocalRunResult, resultSha256: stri
     code { overflow-wrap: anywhere; }
     .muted { color: #64716c; }
     footer { margin-top: 36px; color: #64716c; font-size: .82rem; overflow-wrap: anywhere; }
+    @media (max-width: 520px) {
+      body { padding: 20px 12px 40px; }
+      th, td { padding: 8px 5px; }
+      th, td + td { white-space: nowrap; }
+      td + td { width: 1%; }
+      th, td .status { font-size: .7rem; letter-spacing: normal; }
+      td .status { padding: 3px 5px; }
+    }
     @media print { body { padding: 0; background: #fff; } .card, .attempt { box-shadow: none; break-inside: avoid; } }
   </style>
 </head>
@@ -97,13 +109,18 @@ export function renderLocalReportHtml(result: LocalRunResult, resultSha256: stri
 
   <section>
     <h2>Scenario results</h2>
-    ${scenarioRows === "" ? '<p class="muted">No scenario summary was recorded.</p>' : `<table><thead><tr><th>Scenario</th><th>Name</th><th>Outcome</th><th>Passed</th></tr></thead><tbody>${scenarioRows}</tbody></table>`}
+    ${scenarioRows === "" ? '<p class="muted">No scenario summary was recorded.</p>' : `<table><thead><tr><th scope="col">Scenario</th><th scope="col">Outcome</th><th scope="col">Passed</th></tr></thead><tbody>${scenarioRows}</tbody></table>`}
   </section>
 
   <section>
     <h2>Attempts</h2>
     ${attemptSections === "" ? '<p class="muted">No attempts were recorded.</p>' : attemptSections}
   </section>
+
+  ${outcome === "failed" ? `<section>
+    <h2>Check the fix</h2>
+    <p>If you ran <code>test --local</code>, update the agent and confirm the requests are safe to repeat. Rerun the same command with the original packet and target. Use a fresh directory for <code>--output-dir</code> to keep both reports.</p>
+  </section>` : ""}
 
   <footer>
     <div>Result checksum (SHA-256): <code>${escapeHtml(resultSha256)}</code></div>
@@ -115,13 +132,18 @@ export function renderLocalReportHtml(result: LocalRunResult, resultSha256: stri
 `;
 }
 
-function renderAttempt(attempt: UnknownRecord, index: number): string {
+function renderAttempt(
+  attempt: UnknownRecord,
+  index: number,
+  expectedByScenario: ReadonlyMap<string, string>
+): string {
   const id = displayString(attempt["attempt_id"], `attempt-${index + 1}`);
   const scenario = displayString(attempt["scenario_key"], "scenario");
   const repetitionIndex = finiteNumber(attempt["repetition_index"]);
   const repetition = String((repetitionIndex ?? index) + 1);
   const status = displayString(attempt["status"] ?? attempt["outcome"], "unknown");
   const cleanup = displayString(attempt["cleanup_status"], "unknown");
+  const expected = status === "failed" ? expectedByScenario.get(scenario) : undefined;
   const assertions = asArray(attempt["assertions"]);
   const errors = asArray(attempt["errors"]);
 
@@ -131,8 +153,14 @@ function renderAttempt(attempt: UnknownRecord, index: number): string {
       const passed = assertion["passed"] === true;
       const key = displayString(assertion["key"], "assertion");
       const description = displayString(assertion["description"], "");
+      const evidence = assertion["actual"];
+      const isReply = assertion["kind"] === "assistant_contains" || assertion["kind"] === "assistant_not_contains";
+      const actualLabel = passed ? "" : '<div class="label">Actual</div>';
+      const displayed = isReply && typeof evidence === "string" && evidence.trim() !== ""
+        ? evidence
+        : safeJson(evidence);
       const actual = Object.hasOwn(assertion, "actual")
-        ? `<pre>${escapeHtml(safeJson(assertion["actual"]))}</pre>`
+        ? `${actualLabel}<pre>${escapeHtml(displayed)}</pre>`
         : "";
       return `<li><strong>${passed ? "PASS" : "FAIL"}</strong> · <code>${escapeHtml(key)}</code>${description === "" ? "" : ` — ${escapeHtml(description)}`}${actual}</li>`;
     })
@@ -149,6 +177,7 @@ function renderAttempt(attempt: UnknownRecord, index: number): string {
   return `<article class="attempt">
     <div class="attempt-head"><h3>${escapeHtml(scenario)} · repetition ${escapeHtml(repetition)}</h3><span class="status status-${statusClass(status)}">${escapeHtml(status)}</span></div>
     <p class="muted"><code>${escapeHtml(id)}</code> · cleanup: ${escapeHtml(cleanup)}</p>
+    ${expected ? `<h4>Expected behavior</h4><pre>${escapeHtml(expected)}</pre>` : ""}
     ${assertionItems === "" ? "" : `<h4>Assertions</h4><ul>${assertionItems}</ul>`}
     ${errorItems === "" ? "" : `<h4>Safe errors</h4><ul>${errorItems}</ul>`}
   </article>`;

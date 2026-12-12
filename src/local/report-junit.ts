@@ -56,7 +56,9 @@ function renderTestcase(attempt: UnknownRecord, index: number, packetId: string)
         return `${key}: ${description}`;
       });
     const message = failures.length === 0 ? "One or more local assertions failed." : failures.join("; ");
-    child = `<failure type="ASSERTION_FAILED" message="${escapeXml(message)}">${escapeXml(message)}</failure>`;
+    // Keep the reply and scenario text out of CI logs.
+    const detail = message + "\nSee the private report.html alongside this file for the expected behavior and actual evidence.";
+    child = `<failure type="ASSERTION_FAILED" message="${escapeXml(message)}">${escapeXml(detail)}</failure>`;
   } else if (status === "error") {
     const safeErrors = asArray(attempt["errors"])
       .map(asRecord)

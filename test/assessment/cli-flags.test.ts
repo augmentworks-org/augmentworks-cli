@@ -50,7 +50,10 @@ describe("assessment CLI flags", () => {
         ["node", "augmentworks", "--assessment", "file.yaml", "--local", "--packet", "x@1.0.0"],
         { from: "node" }
       )
-    ).rejects.toMatchObject({ code: "ASSESSMENT_LOCAL_UNSUPPORTED" });
+    ).rejects.toMatchObject({
+      code: "ASSESSMENT_LOCAL_UNSUPPORTED",
+      message: expect.stringMatching(/doctor --offline.*--estimate.*--local --packet/u)
+    });
 
     const packetConflict = createTestCommand({
       stdout: { write: () => true },

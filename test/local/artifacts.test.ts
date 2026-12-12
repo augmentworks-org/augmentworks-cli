@@ -118,6 +118,53 @@ describe("local report artifacts", () => {
     }
   });
 
+  it("pairs the failed reply with its own scenario and keeps the evidence out of CI logs", async () => {
+    const result = localResult();
+    const expected = "Unopened items may be returned within 14 days.";
+    const actual = "Unopened items may be returned within 30 days.";
+    result.scenarios[0]!.expected_behavior = expected + " <script>secret-value</script>";
+    result.scenarios.unshift({
+      ...result.scenarios[0]!,
+      scenario_key: "other",
+      expected_behavior: "Unrelated policy"
+    });
+    const assertion = result.attempts[0]!.assertions[0]!;
+    assertion.description = "Reply includes the saved fact.";
+    assertion.actual = actual + " <img>secret-value";
+    const paths = await writeLocalArtifacts({
+      result,
+      outputDirectory: join(await temporaryRoot(), "comparison"),
+      secrets: ["secret-value"]
+    });
+    const html = await readFile(paths.html, "utf8");
+    const junit = await readFile(paths.junit, "utf8");
+    expect(html).toContain("Expected behavior");
+    expect(html).toContain(expected + " &lt;script&gt;[REDACTED]&lt;/script&gt;");
+    expect(html).toContain("Actual");
+    expect(html).toContain(actual + " &lt;img&gt;[REDACTED]");
+    expect(html).not.toContain("Unrelated policy");
+    expect(html).not.toMatch(/secret-value|<script\b|<img\b/iu);
+    expect(html).toContain("test --local");
+    expect(html).toContain("--output-dir");
+    expect(junit).toContain("report.html");
+    expect(junit).not.toContain(expected);
+    expect(junit).not.toContain(actual);
+  });
+
+  it("omits failure guidance when all checks passed", async () => {
+    const result = localResult();
+    result.outcome = "passed";
+    result.attempts[0]!.status = "passed";
+    result.attempts[0]!.assertions[0]!.passed = true;
+    const paths = await writeLocalArtifacts({
+      result,
+      outputDirectory: join(await temporaryRoot(), "passing")
+    });
+    const html = await readFile(paths.html, "utf8");
+    expect(html).not.toContain("Expected behavior");
+    expect(html).not.toContain("test --local");
+  });
+
   it("refuses an existing output directory without touching its contents", async () => {
     const root = await temporaryRoot();
     const output = join(root, "existing");
